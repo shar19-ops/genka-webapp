@@ -12,15 +12,27 @@ const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
 function yen(n) {
   if (n === null || n === undefined || Number.isNaN(n)) return '';
-  return Number(n).toLocaleString('ja-JP');
+  const v = Number(n);
+  // マイナスは「-」ではなく「▲」で表記する（例: ▲1,234）
+  return v < 0 ? '▲' + Math.abs(v).toLocaleString('ja-JP') : v.toLocaleString('ja-JP');
 }
 
-// yen()の結果に¥記号を付ける。マイナスの場合は「-¥1,234」ではなく「¥-1,234」に
-// ならないよう、符号を¥記号より前に出す。
+// yen()の結果に¥記号を付ける。マイナスの場合は「¥▲1,234」ではなく「▲¥1,234」に
+// なるよう、▲を¥記号より前に出す。
 function yenMark(n) {
   const s = yen(n);
   if (!s) return s;
-  return s.startsWith('-') ? '-¥' + s.slice(1) : '¥' + s;
+  return s.startsWith('▲') ? '▲¥' + s.slice(1) : '¥' + s;
+}
+
+// 金額入力欄の文字列を数値にする。先頭の ▲ / △ / - / −（全角含む）はマイナスとして扱う。
+// 数字が1つも無ければ null を返す。
+function parseMoneyText(s) {
+  const t = String(s ?? '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  const digits = t.replace(/[^0-9]/g, '');
+  if (digits === '') return null;
+  const n = Number(digits);
+  return /^\s*[▲△\-－−]/.test(t) && n !== 0 ? -n : n;
 }
 
 // 粗利率表示: 小数点第2位以下は切り捨て、小数点第1位までを%で表示する
@@ -940,8 +952,7 @@ function renderMainView() {
   $$('#projectMetaForm input.money-input').forEach((input) => {
     const key = input.dataset.proj;
     input.addEventListener('input', () => {
-      const numeric = input.value.replace(/[^0-9-]/g, '');
-      currentProject[key] = numeric === '' ? null : Number(numeric);
+      currentProject[key] = parseMoneyText(input.value);
       renderTotalsAndSummary();
       scheduleAutosave();
     });
@@ -1069,7 +1080,7 @@ function renderSectionRows(secIdx) {
     const itemIdx = Number(row.dataset.item);
     const field = input.dataset.field;
     input.addEventListener('input', () => {
-      const numeric = Number(input.value.replace(/[^0-9-]/g, '')) || 0;
+      const numeric = parseMoneyText(input.value) ?? 0;
       sec.items[itemIdx][field] = numeric;
       const calced = calcItem(sec.items[itemIdx]);
       const cell = row.querySelector('.sabikigo-cell');

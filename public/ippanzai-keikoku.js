@@ -229,7 +229,7 @@ function renderIppanzaiRows() {
     const idx = Number(row.dataset.item);
     const field = input.dataset.field;
     input.addEventListener('input', () => {
-      const numeric = Number(input.value.replace(/[^0-9-]/g, '')) || 0;
+      const numeric = parseMoneyText(input.value) ?? 0;
       sec.items[idx][field] = numeric;
       if (field === 'keikokuYoteiShishutsu') {
         const calced = calcKeikokuItem(sec.items[idx]);
