@@ -401,14 +401,80 @@ $$('.tab-btn').forEach((btn) => {
   }
 })();
 
-// 取込ファイルがExcel（OBIC7のテンプレート出力）かPDFかを判定して、対応するパーサーで解析する。
-// どちらも同じ形（meta/footer/sections/rawLines/sourceHeader）の結果を返す。
-function parseImportFile(arrayBuffer, name) {
-  return GenkaXlsxParser.isXlsx(arrayBuffer, name)
-    ? GenkaXlsxParser.parseXlsx(arrayBuffer)
-    : GenkaPdfParser.parsePdf(arrayBuffer);
+// 取込ファイルがExcel（OBIC7のテンプレート出力）かPDFかを判定して、対応するパーサーで解析し、
+// [{ sheetName, result }] の配列で返す（PDFは1件、Excelは原価計算書のシートの数だけ）。
+// resultはどちらも同じ形（meta/footer/sections/rawLines/sourceHeader）。
+async function parseImportSheets(arrayBuffer, name) {
+  if (GenkaXlsxParser.isXlsx(arrayBuffer, name)) return GenkaXlsxParser.parseXlsxSheets(arrayBuffer);
+  return [{ sheetName: null, result: await GenkaPdfParser.parsePdf(arrayBuffer) }];
 }
 const IMPORT_FILE_RE = /\.(pdf|xlsx)$/i;
+const itemCountOf = (result) => result.sections.reduce((s, sec) => s + sec.items.length, 0);
+
+// 取込プレビューを経ずに1件（1ファイルまたは1シート）を保存する。フォルダ一括取込・複数シート取込で共通。
+// 既存工番と一致した場合は、常に前回データ（追加工事契約金額・追加工事予算・今後の支出予定・
+// 備考欄）を引き継ぐ（1件ごとの確認は行わない）。
+function saveBatchResult(result, sourceInfo) {
+  const itemCount = itemCountOf(result);
+  const koban = result.meta.koban;
+  if (!koban) return { ok: false, message: '工番を検出できませんでした' };
+  if (itemCount === 0) return { ok: false, message: '項目データを検出できませんでした' };
+
+  const previousProject = loadProject(koban);
+  const previousItemState = {};
+  if (previousProject) {
+    previousProject.sections.forEach((sec) => sec.items.forEach((it) => {
+      previousItemState[it.code] = { yoteiShishutsu: it.yoteiShishutsu, tsuikaKoji: it.tsuikaKoji, memo: it.memo };
+    }));
+  }
+  const hasPreviousItemState = Object.keys(previousItemState).length > 0;
+  const carriedOverNotice = { yotei: hasPreviousItemState, tsuika: hasPreviousItemState };
+
+  const project = {
+    koban,
+    tokuisaki: result.meta.tokuisaki,
+    kenmei: result.meta.kenmei,
+    koki: result.meta.koki,
+    kanseiKeijougetsu: result.meta.kanseiKeijougetsu,
+    tantou: result.meta.tantou,
+    han: result.meta.han,
+    keiyakuKingaku: result.footer.keiyakuKingaku ?? null,
+    nyukinGaku: result.footer.nyukinGaku ?? null,
+    tsuikaKoujiKeiyaku: previousProject?.tsuikaKoujiKeiyaku ?? null,
+    stampSlots: previousProject?.stampSlots ?? null,
+    stampFlow: previousProject?.stampFlow ?? null,
+    carriedOverNotice,
+    sections: result.sections.map((sec) => ({
+      label: sec.label,
+      items: sec.items.map((it) => ({
+        ...it,
+        yoteiShishutsu: previousItemState[it.code]?.yoteiShishutsu ?? it.yoteiShishutsuFromPdf ?? 0,
+        tsuikaKoji: previousItemState[it.code]?.tsuikaKoji ?? 0,
+        memo: previousItemState[it.code]?.memo ?? '',
+      })),
+    })),
+    sourceInfo,
+    sourceHeader: result.sourceHeader,
+  };
+
+  saveProject(project);
+  if (currentProject && currentProject.koban === koban) currentProject = project;
+  return { ok: true, koban, carried: hasPreviousItemState, itemCount };
+}
+
+// 一括取込の結果（[{ label, ok, koban, itemCount, carried, message }]）を進捗欄と一覧に表示する
+function renderBatchResults(progressEl, listEl, results) {
+  const successCount = results.filter((r) => r.ok).length;
+  const failCount = results.length - successCount;
+  progressEl.hidden = false;
+  progressEl.textContent = `完了: ${results.length}件中 ${successCount}件を取込みました${failCount ? `（${failCount}件失敗）` : ''}。`;
+  progressEl.className = 'status' + (failCount ? ' error' : ' ok');
+  listEl.hidden = false;
+  listEl.innerHTML = results.map((r) => `
+    <li class="${r.ok ? 'ok' : 'error'}">
+      ${r.ok ? '✓' : '✗'} ${escapeHtml(r.label)}${r.ok ? `（工番 ${escapeHtml(r.koban)}、${r.itemCount}件${r.carried ? '・既存データを引き継ぎ' : ''}）` : `：${escapeHtml(r.message)}`}
+    </li>`).join('');
+}
 
 // ---------------- インポート: ファイル ----------------
 $('#fileInput').addEventListener('change', async (e) => {
@@ -482,6 +548,7 @@ async function processFolderImport(fileList) {
     return;
   }
 
+  // フォルダ一括取込では、複数シートのExcelはすべてのシート（工番）を取り込む
   const results = [];
   for (let i = 0; i < pdfFiles.length; i++) {
     const file = pdfFiles[i];
@@ -489,74 +556,104 @@ async function processFolderImport(fileList) {
     progressEl.className = 'status';
     try {
       const buf = await file.arrayBuffer();
-      const result = await parseImportFile(buf, file.name);
-      const itemCount = result.sections.reduce((s, sec) => s + sec.items.length, 0);
-      const koban = result.meta.koban;
-      if (!koban) {
-        results.push({ file: file.name, ok: false, message: '工番を検出できませんでした' });
-        continue;
-      }
-      if (itemCount === 0) {
-        results.push({ file: file.name, ok: false, message: '項目データを検出できませんでした' });
-        continue;
-      }
-
-      // フォルダ一括取込では既存工番と一致した場合、常に前回データ（追加工事契約金額・
-      // 追加工事予算・今後の支出予定・備考欄）を引き継ぐ（1件ごとの確認は行わない）。
-      const previousProject = loadProject(koban);
-      const previousItemState = {};
-      if (previousProject) {
-        previousProject.sections.forEach((sec) => sec.items.forEach((it) => {
-          previousItemState[it.code] = { yoteiShishutsu: it.yoteiShishutsu, tsuikaKoji: it.tsuikaKoji, memo: it.memo };
-        }));
-      }
-      const hasPreviousItemState = Object.keys(previousItemState).length > 0;
-      const carriedOverNotice = { yotei: hasPreviousItemState, tsuika: hasPreviousItemState };
-
-      const project = {
-        koban,
-        tokuisaki: result.meta.tokuisaki,
-        kenmei: result.meta.kenmei,
-        koki: result.meta.koki,
-        kanseiKeijougetsu: result.meta.kanseiKeijougetsu,
-        tantou: result.meta.tantou,
-        han: result.meta.han,
-        keiyakuKingaku: result.footer.keiyakuKingaku ?? null,
-        nyukinGaku: result.footer.nyukinGaku ?? null,
-        tsuikaKoujiKeiyaku: previousProject?.tsuikaKoujiKeiyaku ?? null,
-        stampSlots: previousProject?.stampSlots ?? null,
-        stampFlow: previousProject?.stampFlow ?? null,
-        carriedOverNotice,
-        sections: result.sections.map((sec) => ({
-          label: sec.label,
-          items: sec.items.map((it) => ({
-            ...it,
-            yoteiShishutsu: previousItemState[it.code]?.yoteiShishutsu ?? it.yoteiShishutsuFromPdf ?? 0,
-            tsuikaKoji: previousItemState[it.code]?.tsuikaKoji ?? 0,
-            memo: previousItemState[it.code]?.memo ?? '',
-          })),
-        })),
-        sourceInfo: { type: 'folder', name: file.name },
-        sourceHeader: result.sourceHeader,
-      };
-
-      saveProject(project);
-      if (currentProject && currentProject.koban === koban) currentProject = project;
-      results.push({ file: file.name, ok: true, koban, carried: hasPreviousItemState, itemCount });
+      const sheets = await parseImportSheets(buf, file.name);
+      sheets.forEach(({ sheetName, result }) => {
+        const multi = sheets.length > 1;
+        const sourceInfo = { type: 'folder', name: file.name, ...(multi ? { sheet: sheetName } : {}) };
+        results.push({ label: multi ? `${file.name}［シート ${sheetName}］` : file.name, ...saveBatchResult(result, sourceInfo) });
+      });
     } catch (err) {
-      results.push({ file: file.name, ok: false, message: err.message });
+      results.push({ label: file.name, ok: false, message: err.message });
     }
   }
-
-  const successCount = results.filter((r) => r.ok).length;
-  const failCount = results.length - successCount;
-  progressEl.textContent = `完了: ${pdfFiles.length}件中 ${successCount}件を取込みました${failCount ? `（${failCount}件失敗）` : ''}。`;
-  progressEl.className = 'status' + (failCount ? ' error' : ' ok');
-  listEl.innerHTML = results.map((r) => `
-    <li class="${r.ok ? 'ok' : 'error'}">
-      ${r.ok ? '✓' : '✗'} ${escapeHtml(r.file)}${r.ok ? `（工番 ${escapeHtml(r.koban)}、${r.itemCount}件${r.carried ? '・既存データを引き継ぎ' : ''}）` : `：${escapeHtml(r.message)}`}
-    </li>`).join('');
+  renderBatchResults(progressEl, listEl, results);
 }
+
+// ---------------- インポート: 複数シートのExcel ----------------
+// 原価計算書のシートが2つ以上あるExcelは、取り込むシート（工番）を選んでまとめて取り込む
+// （フォルダ一括取込と同じく取込プレビューは無し）。
+let pendingSheets = null; // { sheets: [{ sheetName, result }], sourceInfo }
+
+function hideSheetSelect() {
+  pendingSheets = null;
+  $('#sheetSelectArea').hidden = true;
+  $('#sheetImportProgress').hidden = true;
+  $('#sheetImportResultList').hidden = true;
+}
+
+function refreshSheetImportButton() {
+  const n = $$('.sheet-checkbox:checked', $('#sheetSelectList')).length;
+  $('#sheetImportBtn').disabled = n === 0 || !pendingSheets;
+  $('#sheetImportBtn').textContent = pendingSheets ? `選択したシートを取り込む（${n}件）` : '取込済み';
+  $('#sheetSelectAllBtn').disabled = !pendingSheets;
+  $('#sheetSelectNoneBtn').disabled = !pendingSheets;
+  $('#sheetCancelBtn').textContent = pendingSheets ? 'キャンセル' : '閉じる';
+}
+
+function renderSheetSelect(sheets, sourceInfo) {
+  pendingSheets = { sheets, sourceInfo };
+  $('#previewArea').hidden = true;
+  const kobanCount = {};
+  sheets.forEach(({ result }) => {
+    const k = result.meta.koban;
+    if (k) kobanCount[k] = (kobanCount[k] || 0) + 1;
+  });
+  $('#sheetSelectList').innerHTML = sheets.map(({ sheetName, result }, i) => {
+    const m = result.meta;
+    const n = itemCountOf(result);
+    const problem = !m.koban ? '工番を検出できません' : (n === 0 ? '項目がありません' : '');
+    const notes = [];
+    if (m.koban && m.koban !== sheetName) notes.push(`シート名: ${sheetName}`);
+    if (m.koban && kobanCount[m.koban] > 1) notes.push('同じ工番のシートが複数あります（後のシートで上書き）');
+    if (m.koban && loadProject(m.koban)) notes.push('保存済みの工番（入力内容を引き継いで更新）');
+    return `
+    <label class="delete-project-row sheet-row${problem ? ' is-disabled' : ''}">
+      <input type="checkbox" class="sheet-checkbox" value="${i}" ${problem ? 'disabled' : 'checked'}>
+      <span class="dp-koban">${escapeHtml(m.koban || sheetName)}</span>
+      <span class="dp-kenmei">${escapeHtml(m.kenmei || '')}${notes.length ? `<span class="sheet-note">${escapeHtml(notes.join('／'))}</span>` : ''}</span>
+      <span class="dp-tokuisaki">${escapeHtml(m.tokuisaki || '')}</span>
+      <span class="dp-updated">${escapeHtml(problem || `${n}項目`)}</span>
+    </label>`;
+  }).join('');
+  $$('.sheet-checkbox', $('#sheetSelectList')).forEach((cb) => cb.addEventListener('change', refreshSheetImportButton));
+  $('#sheetImportProgress').hidden = true;
+  $('#sheetImportResultList').hidden = true;
+  $('#sheetSelectArea').hidden = false;
+  refreshSheetImportButton();
+  setStatus(`このExcelには原価計算書のシートが${sheets.length}件あります。取り込むシートを選んでください。`);
+}
+
+$('#sheetSelectAllBtn').addEventListener('click', () => {
+  $$('.sheet-checkbox:not(:disabled)', $('#sheetSelectList')).forEach((cb) => { cb.checked = true; });
+  refreshSheetImportButton();
+});
+$('#sheetSelectNoneBtn').addEventListener('click', () => {
+  $$('.sheet-checkbox', $('#sheetSelectList')).forEach((cb) => { cb.checked = false; });
+  refreshSheetImportButton();
+});
+$('#sheetCancelBtn').addEventListener('click', () => {
+  hideSheetSelect();
+  $('#fileInput').value = '';
+  setStatus('');
+});
+$('#sheetImportBtn').addEventListener('click', () => {
+  if (!pendingSheets) return;
+  const { sheets, sourceInfo } = pendingSheets;
+  const indexes = $$('.sheet-checkbox:checked', $('#sheetSelectList')).map((cb) => Number(cb.value));
+  if (!indexes.length) return;
+  const results = indexes.map((i) => {
+    const { sheetName, result } = sheets[i];
+    return { label: `シート ${sheetName}`, ...saveBatchResult(result, { ...sourceInfo, sheet: sheetName }) };
+  });
+  // 取込後は同じ内容を二重に取り込まないよう、選択を締め切る（結果一覧は残す）
+  pendingSheets = null;
+  $$('.sheet-checkbox', $('#sheetSelectList')).forEach((cb) => { cb.disabled = true; });
+  refreshSheetImportButton();
+  $('#fileInput').value = '';
+  renderBatchResults($('#sheetImportProgress'), $('#sheetImportResultList'), results);
+  setStatus('取込が完了しました。上部の「工番を開く」から取り込んだ工番を開けます。');
+  $('#sheetImportProgress').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
 
 function setStatus(msg, isError = false) {
   const el = $('#importStatus');
@@ -565,8 +662,24 @@ function setStatus(msg, isError = false) {
 }
 
 async function runParse(arrayBuffer, sourceInfo) {
-  const result = await parseImportFile(arrayBuffer, sourceInfo.name);
-  const itemCount = result.sections.reduce((s, sec) => s + sec.items.length, 0);
+  hideSheetSelect();
+  const sheets = await parseImportSheets(arrayBuffer, sourceInfo.name);
+  let target = sheets[0];
+  if (sheets.length > 1) {
+    if (!reimportTargetKoban) {
+      renderSheetSelect(sheets, sourceInfo);
+      return;
+    }
+    // 工番への再取込では、再取込先と同じ工番のシートだけを取り込む
+    target = sheets.find((s) => s.result.meta.koban === reimportTargetKoban);
+    if (!target) {
+      setStatus(`このExcelには工番「${reimportTargetKoban}」のシートがありません（シート: ${sheets.map((s) => s.sheetName).join('、')}）。`, true);
+      return;
+    }
+    sourceInfo = { ...sourceInfo, sheet: target.sheetName };
+  }
+  const result = target.result;
+  const itemCount = itemCountOf(result);
   if (itemCount === 0) {
     setStatus('項目データを検出できませんでした。PDF・Excelの形式をご確認ください。', true);
     return;
@@ -709,6 +822,7 @@ $('#projectSelect').addEventListener('change', (e) => {
 
 $('#newImportBtn').addEventListener('click', () => {
   reimportTargetKoban = null;
+  hideSheetSelect();
   $('#mainView').hidden = true;
   $('#deletePanel').hidden = true;
   $('#ippanzaiPanel').hidden = true;
@@ -718,6 +832,7 @@ $('#newImportBtn').addEventListener('click', () => {
 
 $('#reimportBtn').addEventListener('click', () => {
   reimportTargetKoban = currentProject.koban;
+  hideSheetSelect();
   $('#deletePanel').hidden = true;
   $('#importPanel').hidden = false;
   $('#importPanel').scrollIntoView({ behavior: 'smooth' });
