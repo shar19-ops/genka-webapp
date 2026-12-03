@@ -455,6 +455,7 @@ function saveBatchResult(result, sourceInfo) {
     })),
     sourceInfo,
     sourceHeader: result.sourceHeader,
+    headerNote: result.headerNote || '',
   };
 
   saveProject(project);
@@ -794,6 +795,7 @@ $('#commitImportBtn').addEventListener('click', () => {
     })),
     sourceInfo: pendingParseResult.sourceInfo,
     sourceHeader: pendingParseResult.sourceHeader,
+    headerNote: pendingParseResult.headerNote || '',
   };
 
   saveProject(project);
@@ -959,8 +961,11 @@ function renderMainView() {
     `工事担当: ${escapeHtml(p.tantou || '')}`,
     `工事班: ${escapeHtml(p.han || '')}`,
   ].join('　　');
-  const sourceCiteHtml = p.sourceHeader
-    ? `<span class="doc-meta-source">引用元：「${escapeHtml(p.sourceHeader)}」より</span>` : '';
+  // 取込Excelの右上の注記（例:「2月完成」）は、印刷ヘッダー右上の引用元の左にバッジで表示する
+  const sourceCiteHtml = `<span class="doc-meta-right">` +
+    (p.headerNote ? `<span class="doc-head-note">${escapeHtml(p.headerNote)}</span>` : '') +
+    (p.sourceHeader ? `<span class="doc-meta-source">引用元：「${escapeHtml(p.sourceHeader)}」より</span>` : '') +
+    `</span>`;
 
   // 全区分をひとつの表にまとめ、theadに「タイトル＋工番等＋列見出し」を入れる。
   // theadはページをまたぐたびにブラウザが自動的に繰り返し表示するため、

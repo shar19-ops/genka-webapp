@@ -106,10 +106,29 @@
     meta.tantou = compact(bracket['工事担当'] || '');
     const keiyakuKingaku = toNumber(labelValue('契約金額'));
 
-    const titleRow = rows.slice(0, headerRowIdx).find((row) => (row || []).some((v) => compact(v).includes('原価計算表')));
-    // 同じ行にある「(完成月)」等の括弧付き見出しは除き、「本店 原価計算表」のように事業所名＋帳票名だけにする
-    const sourceHeader = titleRow
-      ? titleRow.map((v) => cellText(v)).filter((t) => t && !/^[(（].*[)）]$/.test(t)).join(' ') : null;
+    const isBracket = (v) => /^[(（].*[)）]$/.test(compact(v));
+    const titleRowIdx = rows.slice(0, headerRowIdx).findIndex((row) => (row || []).some((v) => compact(v).includes('原価計算表')));
+    const titleRow = titleRowIdx >= 0 ? rows[titleRowIdx] : null;
+    let sourceHeader = null;
+    let headerNote = '';
+    if (titleRow) {
+      // 右上の注記（例: M2の「2月完成」。文言は決まっていない）は、タイトル行の括弧付き見出しの
+      // うち一番右（工事担当）より右にある文字列セル。タイトル行とその上の行から拾う。
+      // M1の出力日時（日付型）は注記ではないので除く。
+      const bracketCols = titleRow.map((v, c) => (isBracket(v) ? c : -1)).filter((c) => c >= 0);
+      const titleCol = titleRow.findIndex((v) => compact(v).includes('原価計算表'));
+      const noteFromCol = (bracketCols.length ? Math.max(...bracketCols) : titleCol) + 1;
+      const notes = [];
+      for (let r = 0; r <= titleRowIdx; r++) {
+        const row = rows[r] || [];
+        for (let c = noteFromCol; c < row.length; c++) {
+          if (typeof row[c] === 'string' && row[c].trim()) notes.push(row[c].trim());
+        }
+      }
+      headerNote = notes.join(' ');
+      // 引用元は「本店 原価計算表」のように事業所名＋帳票名だけにする（括弧付き見出しと右上の注記は除く）
+      sourceHeader = titleRow.slice(0, noteFromCol).filter((v) => !isBracket(v)).map((v) => cellText(v)).filter(Boolean).join(' ') || null;
+    }
 
     // ---- 明細部 ----
     // コード列に3桁コードがある行＝項目行。コードが無く数値だけの行＝小計行（区切り）。
@@ -181,6 +200,7 @@
       sections,
       rawLines,
       sourceHeader,
+      headerNote,
     };
   }
 
