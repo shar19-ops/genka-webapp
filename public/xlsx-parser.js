@@ -198,19 +198,28 @@
     ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: maxR, c: maxC } });
   }
 
-  async function parseXlsx(arrayBuffer) {
+  const NO_SHEET_MESSAGE = '原価計算書の見出し（コード・実行合計）が見つかりませんでした。Excelの形式をご確認ください。';
+
+  // 「コード」「実行合計」の見出しがあるシートをすべて解析し、[{ sheetName, result }] を返す。
+  // OBIC7で複数の工番をまとめて出力すると、1シート＝1工番（シート名＝工番）のExcelになる。
+  async function parseXlsxSheets(arrayBuffer) {
     const wb = XLSX.read(arrayBuffer, { type: 'array', cellDates: true });
-    // 「コード」「実行合計」の見出しがある最初のシートを対象にする
+    const sheets = [];
     for (const name of wb.SheetNames) {
       fixSheetRange(wb.Sheets[name]);
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: true });
       const result = parseSheet(rows);
-      if (result) {
-        if (!result.meta.koban && /^[0-9A-Z]{6,}$/.test(name)) result.meta.koban = name; // シート名＝工番
-        return result;
-      }
+      if (!result) continue;
+      if (!result.meta.koban && /^[0-9A-Z]{6,}$/.test(name)) result.meta.koban = name; // シート名＝工番
+      sheets.push({ sheetName: name, result });
     }
-    throw new Error('原価計算書の見出し（コード・実行合計）が見つかりませんでした。Excelの形式をご確認ください。');
+    if (!sheets.length) throw new Error(NO_SHEET_MESSAGE);
+    return sheets;
+  }
+
+  // 先頭の該当シートだけを解析する（1シートのExcel用）
+  async function parseXlsx(arrayBuffer) {
+    return (await parseXlsxSheets(arrayBuffer))[0].result;
   }
 
   // ファイル名または先頭バイト（xlsxはZIP形式で"PK"から始まる）でExcelかどうかを判定する
@@ -220,5 +229,5 @@
     return head[0] === 0x50 && head[1] === 0x4b;
   }
 
-  global.GenkaXlsxParser = { parseXlsx, isXlsx };
+  global.GenkaXlsxParser = { parseXlsx, parseXlsxSheets, isXlsx };
 })(window);

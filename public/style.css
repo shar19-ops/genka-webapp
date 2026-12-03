@@ -137,6 +137,11 @@ select, input[type=text], input[type=url], input[type=number], input[type=file] 
 .delete-project-row .dp-tokuisaki { flex: 1 1 auto; color: var(--muted); }
 .delete-project-row .dp-updated { flex: 0 0 auto; color: var(--muted); font-size: 0.8rem; }
 .delete-project-empty { color: var(--muted); padding: 0.75rem 0.2rem; }
+/* 複数シートExcelのシート選択一覧（工番削除の一覧と同じ行レイアウトを使う） */
+#sheetSelectList { max-height: 420px; overflow-y: auto; }
+.sheet-row { cursor: pointer; }
+.sheet-row.is-disabled { opacity: 0.55; cursor: default; }
+.sheet-row .sheet-note { display: block; font-size: 0.78rem; color: var(--muted); }
 
 .meta-edit-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -400,6 +405,7 @@ table.item-table thead tr.doc-meta-row .doc-meta-source { color: #555; font-size
   a.btn { color: #163c8f; }
   .btn.primary { background: var(--accent-dark); border-color: #163c8f; color: #fff; }
   .btn.primary:hover { background: #163c8f; }
+  .btn.primary:disabled { background: #d0d6df; border-color: var(--border); color: var(--muted); }
   .btn.danger { background: #f6e3e3; }
   .btn.danger:hover { background: #f0cfcf; }
   .warning-btn { background: #f6dcdc; color: var(--danger); }

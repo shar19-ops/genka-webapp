@@ -6,11 +6,11 @@
 <title>原価計算書アプリ</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#2f6fed">
-<link rel="stylesheet" href="style.css?v=20261106b">
+<link rel="stylesheet" href="style.css?v=20261203a">
 </head>
 <body>
 <header class="topbar">
-  <h1>原価計算書アプリ <span class="app-version">v20261106b</span></h1>
+  <h1>原価計算書アプリ <span class="app-version">v20261203a</span></h1>
   <div class="topbar-actions">
     <label class="field-inline">
       工番を開く
@@ -57,6 +57,22 @@
     </div>
 
     <p id="importStatus" class="status"></p>
+
+    <div id="sheetSelectArea" hidden>
+      <h3>取り込むシートを選んでください（複数選択可）</h3>
+      <p class="hint">選んだシートを、それぞれ別の工番としてまとめて取り込みます（取込プレビューはありません）。保存済みの工番と一致した場合は、追加工事予算・今後の支出予定・備考欄を引き継ぎます。</p>
+      <div class="delete-list-actions">
+        <button id="sheetSelectAllBtn" class="btn" type="button">すべて選択</button>
+        <button id="sheetSelectNoneBtn" class="btn" type="button">選択解除</button>
+      </div>
+      <div id="sheetSelectList" class="delete-project-list"></div>
+      <div class="preview-actions">
+        <button id="sheetImportBtn" class="btn primary" type="button">選択したシートを取り込む</button>
+        <button id="sheetCancelBtn" class="btn" type="button">キャンセル</button>
+      </div>
+      <div id="sheetImportProgress" class="status" hidden></div>
+      <ul id="sheetImportResultList" class="folder-import-result-list" hidden></ul>
+    </div>
 
     <div id="previewArea" hidden>
       <h3>取込プレビュー（内容を確認・修正してから取り込んでください）</h3>
@@ -189,10 +205,10 @@
 
 <script src="vendor/pdfjs/pdf.js"></script>
 <script src="vendor/sheetjs/xlsx.mini.min.js"></script>
-<script src="pdf-parser.js?v=20261106b"></script>
-<script src="xlsx-parser.js?v=20261106b"></script>
-<script src="date-stamp.js?v=20261106b"></script>
-<script src="app.js?v=20261106b"></script>
-<script src="ippanzai-keikoku.js?v=20261106b"></script>
+<script src="pdf-parser.js?v=20261203a"></script>
+<script src="xlsx-parser.js?v=20261203a"></script>
+<script src="date-stamp.js?v=20261203a"></script>
+<script src="app.js?v=20261203a"></script>
+<script src="ippanzai-keikoku.js?v=20261203a"></script>
 </body>
 </html>
