@@ -363,8 +363,9 @@ table.item-table thead tr.doc-meta-row .doc-meta-source { color: #555; font-size
 /* 印刷ヘッダー右上: 取込Excelの右上の注記（例:「2月完成」）のバッジ＋引用元 */
 table.item-table thead tr.doc-meta-row .doc-meta-right { display: inline-flex; align-items: baseline; gap: 0.8em; white-space: nowrap; }
 table.item-table thead tr.doc-meta-row .doc-head-note {
-  display: inline-block; border: 1.2pt solid #000; border-radius: 3pt; padding: 0.2mm 2mm;
-  font-weight: 700; font-size: 1.05em; color: #000; background: #fff;
+  display: inline-block; border: 1.2pt solid #c00000; border-radius: 3pt; padding: 0.2mm 2mm;
+  font-weight: 700; font-size: 1.05em; color: #c00000; background: #fff;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
 
 /* ---- iPad / タブレット向けレスポンシブ ---- */
