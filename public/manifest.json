@@ -2,6 +2,7 @@
   "name": "原価計算書アプリ",
   "short_name": "原価計算書",
   "description": "雄電社 原価計算書のデジタル入力・検印・A3印刷アプリ",
+  "lang": "ja",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -15,8 +16,12 @@
     {
       "action": "./index.html",
       "accept": {
-        "application/json": [".json"]
-      }
+        "application/x-yudensha-genka": [".ygen"]
+      },
+      "icons": [
+        { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }
+      ],
+      "launch_type": "single-client"
     }
   ]
 }

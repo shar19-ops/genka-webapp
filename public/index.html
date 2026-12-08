@@ -6,11 +6,14 @@
 <title>原価計算書アプリ</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#2f6fed">
-<link rel="stylesheet" href="style.css?v=20261203c">
+<link rel="stylesheet" href="style.css?v=20261208a">
 </head>
 <body>
+<div id="dropOverlay" class="drop-overlay no-print" hidden>
+  <div class="drop-overlay-box">ここにドロップして開く<small>原価計算書のデータ（.ygen / 以前の .json）</small></div>
+</div>
 <header class="topbar">
-  <h1>原価計算書アプリ <span class="app-version">v20261203c</span></h1>
+  <h1>原価計算書アプリ <span class="app-version">v20261208a</span></h1>
   <div class="topbar-actions">
     <label class="field-inline">
       工番を開く
@@ -18,7 +21,7 @@
     </label>
     <button id="newImportBtn" class="btn">PDF・Excelを読み込む</button>
     <button id="openFileBtn" class="btn">ファイルを開く</button>
-    <input type="file" id="openFileInput" accept=".json,application/json" hidden>
+    <input type="file" id="openFileInput" accept=".ygen,.json,application/json" hidden>
     <button id="manageProjectsBtn" class="btn">工番を削除</button>
     <a href="manual.html" target="_blank" rel="noopener" class="btn">使い方</a>
   </div>
@@ -127,7 +130,7 @@
         <button id="reimportBtn" class="btn">この工番にPDF・Excelを再取込</button>
         <span id="saveStatus" class="status"></span>
       </div>
-      <p class="hint">「保存」を押すと、このPCへの保存に加えて任意の場所へファイル保存できます。検印欄の「確認者へ提出」「承認者へ提出」「差し戻す」もファイル保存を兼ねています。保存したファイルをTeamsやメールに添付して次の方へ送ってください。受け取った方はこのアプリを開き、上部の「ファイルを開く」（または対応ブラウザでは添付ファイルをダブルクリック）で読み込めます。</p>
+      <p class="hint">「保存」を押すと、このPCへの保存に加えて任意の場所へファイル保存できます。検印欄の「確認者へ提出」「承認者へ提出」「差し戻す」もファイル保存を兼ねています。保存したファイルをTeamsやメールに添付して次の方へ送ってください。受け取った方はこのアプリを開き、上部の「ファイルを開く」か、画面へのドラッグ＆ドロップで読み込めます（アプリをインストールしたPCでは .ygen ファイルのダブルクリックでも開けます）。</p>
     </div>
 
     <div id="printSheet">
@@ -205,10 +208,10 @@
 
 <script src="vendor/pdfjs/pdf.js"></script>
 <script src="vendor/sheetjs/xlsx.mini.min.js"></script>
-<script src="pdf-parser.js?v=20261203c"></script>
-<script src="xlsx-parser.js?v=20261203c"></script>
-<script src="date-stamp.js?v=20261203c"></script>
-<script src="app.js?v=20261203c"></script>
-<script src="ippanzai-keikoku.js?v=20261203c"></script>
+<script src="pdf-parser.js?v=20261208a"></script>
+<script src="xlsx-parser.js?v=20261208a"></script>
+<script src="date-stamp.js?v=20261208a"></script>
+<script src="app.js?v=20261208a"></script>
+<script src="ippanzai-keikoku.js?v=20261208a"></script>
 </body>
 </html>

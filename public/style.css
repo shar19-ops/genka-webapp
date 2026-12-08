@@ -646,3 +646,37 @@ table.item-table thead tr.doc-meta-row .doc-head-note {
     }
   }
 }
+
+/* ファイルをドラッグしている間の案内（2026-12-08、見積書アプリと同じ作り） */
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(31, 63, 143, 0.18);
+  pointer-events: none;
+}
+.drop-overlay[hidden] { display: none; }
+.drop-overlay-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 56px;
+  border: 3px dashed #1f3f8f;
+  border-radius: 12px;
+  background: #fff;
+  color: #1f3f8f;
+  font-size: 26px;
+  font-weight: bold;
+}
+.drop-overlay-box small {
+  font-size: 14px;
+  font-weight: normal;
+  color: #475569;
+}
+@media print {
+  .drop-overlay { display: none !important; }
+}
