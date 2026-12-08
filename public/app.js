@@ -1272,12 +1272,24 @@ function sanitizeFilename(name) {
   return String(name ?? '').replace(/[\\/:*?"<>|]/g, '_');
 }
 
-// ファイル名規則: 工番_原価計算書_日付_苗字.json （苗字は提出者本人の欄が空欄なら空欄のまま）
+// 保存ファイルの拡張子（2026-12-08）: 原価計算書専用の .ygen にする（中身は今までどおりJSON）。
+// .json のままだと、インストールしたアプリがほかのJSONにも関連付いてしまい、
+// Windowsの既定のアプリにもならずダブルクリックで開けないため（見積書アプリの .yquo と同じやり方）。
+// 以前の .json もこれまでどおり開ける。一般材警告書の保存ファイルも同じ拡張子。
+const GENKA_EXT = '.ygen';
+const GENKA_MIME = 'application/x-yudensha-genka';
+const GENKA_SAVE_TYPES = [{ description: '原価計算書データ', accept: { [GENKA_MIME]: [GENKA_EXT] } }];
+
+function isGenkaFileName(name) {
+  return /\.(ygen|json)$/i.test(name || '');
+}
+
+// ファイル名規則: 工番_原価計算書_日付_苗字.ygen （苗字は提出者本人の欄が空欄なら空欄のまま）
 function buildExportFilename(project, submitterName) {
   const koban = sanitizeFilename(project.koban || '');
   const date = todayIso();
   const name = sanitizeFilename((submitterName || '').trim());
-  return `${koban}_原価計算書_${date}_${name}.json`;
+  return `${koban}_原価計算書_${date}_${name}${GENKA_EXT}`;
 }
 
 function closeAppWindow() {
@@ -1296,13 +1308,13 @@ async function exportProjectToFile(project = currentProject, submitterName = nul
   const p = project;
   const name = submitterName != null ? submitterName : (p.stampSlots?.[p.stampFlow?.stage]?.name || '');
   const filename = buildExportFilename(p, name);
-  const blob = new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(p, null, 2)], { type: GENKA_MIME });
 
   if (window.showSaveFilePicker) {
     try {
       const handle = await window.showSaveFilePicker({
         suggestedName: filename,
-        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }],
+        types: GENKA_SAVE_TYPES,
       });
       const writable = await handle.createWritable();
       await writable.write(blob);
@@ -1322,12 +1334,23 @@ async function exportProjectToFile(project = currentProject, submitterName = nul
   $('#saveStatus').textContent = `ファイルに保存しました（${filename}）`;
 }
 
+// 原価計算書データを開く共通の処理（「ファイルを開く」・ドロップ・ダブルクリック起動）
 async function openProjectFromFile(file) {
+  if (!file) return;
+  if (!isGenkaFileName(file.name)) {
+    alert(`開けるのは原価計算書のデータ（${GENKA_EXT} / 以前の .json）だけです。\n「${file.name}」は開けません。\nPDF・Excelは「PDF・Excelを読み込む」から取り込んでください。`);
+    return;
+  }
   try {
     const text = await file.text();
     const project = JSON.parse(text);
     if (!project || typeof project !== 'object' || !project.koban || !Array.isArray(project.sections)) {
       throw new Error('原価計算書のデータファイルではないようです');
+    }
+    // このPCに同じ工番のデータがあるときは、置き換わることを確認する
+    if (loadProject(project.koban)
+      && !confirm(`「${file.name}」を開きます。\nこのPCに保存されている工番「${project.koban}」のデータは、このファイルの内容に置き換わります。よろしいですか？`)) {
+      return;
     }
     currentProject = project;
     saveProject(currentProject);
@@ -1346,15 +1369,55 @@ $('#openFileInput').addEventListener('change', (e) => {
   if (file) openProjectFromFile(file);
 });
 
-// PWAとしてインストールされている場合、ファイル(.json)のダブルクリックから
-// このアプリが直接起動し、launchQueueでファイルを受け取れる。
-if ('launchQueue' in window && window.LaunchParams && 'files' in window.LaunchParams.prototype) {
+// PWAとしてインストールされている場合、ファイル(.ygen)のダブルクリックから
+// このアプリが直接起動し、launchQueueでファイルを受け取れる（関連付けは manifest.json の file_handlers）。
+if ('launchQueue' in window) {
   window.launchQueue.setConsumer(async (launchParams) => {
     if (!launchParams.files || !launchParams.files.length) return;
-    const file = await launchParams.files[0].getFile();
-    openProjectFromFile(file);
+    try {
+      const file = await launchParams.files[0].getFile();
+      await openProjectFromFile(file);
+    } catch (err) {
+      alert('ファイルを開けませんでした: ' + err.message);
+    }
   });
 }
+
+// 画面のどこにでも原価計算書データをドロップして開けるようにする（2026-12-08）
+(function setupFileDrop() {
+  const overlay = $('#dropOverlay');
+  let depth = 0;
+  const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+  const hide = () => { depth = 0; overlay.hidden = true; };
+  window.addEventListener('dragenter', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    depth++;
+    overlay.hidden = false;
+  });
+  window.addEventListener('dragover', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  });
+  window.addEventListener('dragleave', (e) => {
+    if (!hasFiles(e)) return;
+    depth = Math.max(0, depth - 1);
+    if (depth === 0) overlay.hidden = true;
+  });
+  window.addEventListener('drop', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); // ブラウザがファイルを開いて画面が切り替わるのを防ぐ
+    hide();
+    const files = Array.from(e.dataTransfer.files || []);
+    if (!files.length) return;
+    if (files.length > 1) {
+      alert('ドロップできるのは原価計算書のデータ1つだけです。');
+      return;
+    }
+    openProjectFromFile(files[0]);
+  });
+})();
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => { /* PWA非対応環境では無視 */ });

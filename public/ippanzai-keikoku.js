@@ -299,13 +299,13 @@ function ippanzaiPrevRealStage(stage) {
   return -1;
 }
 
-// ファイル名規則: 工番_一般材警告書_日付(YYYY-MM-DD)_苗字.json （苗字は提出者本人の欄が空欄なら空欄のまま。
-// 原価計算書本体のbuildExportFilename()と対称のルール）
+// ファイル名規則: 工番_一般材警告書_日付(YYYY-MM-DD)_苗字.ygen （苗字は提出者本人の欄が空欄なら空欄のまま。
+// 原価計算書本体のbuildExportFilename()と対称のルール。拡張子は app.js の GENKA_EXT）
 function buildIppanzaiExportFilename(project, submitterName) {
   const koban = sanitizeFilename(project.koban || '');
   const date = todayIso();
   const name = sanitizeFilename((submitterName || '').trim());
-  return `${koban}_一般材警告書_${date}_${name}.json`;
+  return `${koban}_一般材警告書_${date}_${name}${GENKA_EXT}`;
 }
 
 async function exportIppanzaiProjectToFile(project = currentProject, submitterName = null) {
@@ -313,13 +313,13 @@ async function exportIppanzaiProjectToFile(project = currentProject, submitterNa
   const k = p.ippanzaiKeikoku || {};
   const name = submitterName != null ? submitterName : (k.stampSlots?.[k.stampFlow?.stage]?.name || '');
   const filename = buildIppanzaiExportFilename(p, name);
-  const blob = new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(p, null, 2)], { type: GENKA_MIME });
 
   if (window.showSaveFilePicker) {
     try {
       const handle = await window.showSaveFilePicker({
         suggestedName: filename,
-        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }],
+        types: GENKA_SAVE_TYPES,
       });
       const writable = await handle.createWritable();
       await writable.write(blob);
