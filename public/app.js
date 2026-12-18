@@ -1141,16 +1141,18 @@ function renderSectionFooter(secIdx) {
   const totals = sumSection(sec.items.map(calcItem));
   const tbody = $(`#mainItemTable tbody[data-section="${secIdx}"]`);
   const subtotalRow = tbody.querySelector('.subtotal-row');
+  // 小計の金額は括弧で囲む（2026-12-18、例: (1,000,000)・(▲1,000,000)）
+  const paren = (n) => `(${yen(n)})`;
   subtotalRow.innerHTML = `
     <td class="name-cell">(小計)</td>
-    <td>${yen(totals.jikkou)}</td>
-    <td>${yen(totals.genka)}</td>
-    <td>${yen(totals.shiharai)}</td>
-    <td>${yen(totals.miharai)}</td>
-    <td>${yen(totals.yosanZangaku)}</td>
-    <td class="col-tsuika">${yen(totals.tsuikaKoji)}</td>
-    <td class="col-yotei">${yen(totals.yoteiShishutsu)}</td>
-    <td class="${totals.sabikigo < 0 ? 'neg' : ''}">${yen(totals.sabikigo)}</td>
+    <td>${paren(totals.jikkou)}</td>
+    <td>${paren(totals.genka)}</td>
+    <td>${paren(totals.shiharai)}</td>
+    <td>${paren(totals.miharai)}</td>
+    <td>${paren(totals.yosanZangaku)}</td>
+    <td class="col-tsuika">${paren(totals.tsuikaKoji)}</td>
+    <td class="col-yotei">${paren(totals.yoteiShishutsu)}</td>
+    <td class="${totals.sabikigo < 0 ? 'neg' : ''}">${paren(totals.sabikigo)}</td>
     <td></td>`;
 }
 
