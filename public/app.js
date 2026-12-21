@@ -621,7 +621,7 @@ function renderSheetSelect(sheets, sourceInfo) {
     if (m.koban && loadProject(m.koban)) notes.push('保存済みの工番（入力内容を引き継いで更新）');
     return `
     <label class="delete-project-row sheet-row${problem ? ' is-disabled' : ''}">
-      <input type="checkbox" class="sheet-checkbox" value="${i}" ${problem ? 'disabled' : 'checked'}>
+      <input type="checkbox" class="sheet-checkbox" value="${i}" ${problem ? 'disabled' : ''}>
       <span class="dp-koban">${escapeHtml(m.koban || sheetName)}</span>
       <span class="dp-kenmei">${escapeHtml(m.kenmei || '')}${notes.length ? `<span class="sheet-note">${escapeHtml(notes.join('／'))}</span>` : ''}</span>
       <span class="dp-tokuisaki">${escapeHtml(m.tokuisaki || '')}</span>
