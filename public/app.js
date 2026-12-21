@@ -625,6 +625,7 @@ function renderSheetSelect(sheets, sourceInfo) {
       <span class="dp-koban">${escapeHtml(m.koban || sheetName)}</span>
       <span class="dp-kenmei">${escapeHtml(m.kenmei || '')}${notes.length ? `<span class="sheet-note">${escapeHtml(notes.join('／'))}</span>` : ''}</span>
       <span class="dp-tokuisaki">${escapeHtml(m.tokuisaki || '')}</span>
+      <span class="dp-tantou">${m.tantou ? `担当：${escapeHtml(m.tantou)}` : ''}</span>
       <span class="dp-updated">${escapeHtml(problem || `${n}項目`)}</span>
     </label>`;
   }).join('');

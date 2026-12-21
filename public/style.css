@@ -142,6 +142,12 @@ select, input[type=text], input[type=url], input[type=number], input[type=file] 
 .sheet-row { cursor: pointer; }
 .sheet-row.is-disabled { opacity: 0.55; cursor: default; }
 .sheet-row .sheet-note { display: block; font-size: 0.78rem; color: var(--muted); }
+/* シート選択の工事担当（2026-12-21） */
+.sheet-row .dp-tantou { flex: 0 0 9em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* シート選択は列の位置をそろえる（件名:得意先 = 2:1、項目数は幅固定） */
+.sheet-row .dp-kenmei { flex: 2 1 0; min-width: 0; }
+.sheet-row .dp-tokuisaki { flex: 1 1 0; min-width: 0; }
+.sheet-row .dp-updated { flex: 0 0 4.5em; text-align: right; }
 
 .meta-edit-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
