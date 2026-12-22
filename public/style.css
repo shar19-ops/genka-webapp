@@ -334,6 +334,10 @@ tr.usage-over td, tr.usage-over input { color: var(--danger); font-weight: 600; 
 .summary-card .value { font-size: 1.15rem; font-weight: 700; margin-top: 0.2rem; text-align: right; }
 /* 最終原価・最終粗利率は枠線を強調して目立たせる */
 .summary-final-group .summary-card { border: 2px solid #000; background: #fff; }
+/* 出来高予定・出来高率の枠（出来高予想にチェックがあるときだけ、最終原価の左に並ぶ） */
+/* 枠が7つになるので、1段目に収まるよう幅を少し詰める（印刷の検印欄は2段目の右に重ねて置くため、1段目からあふれさせない） */
+.summary-cards.has-dekidaka .summary-pair-grid { grid-template-columns: repeat(3, minmax(120px, 172px)); }
+.summary-cards.has-dekidaka .summary-final-group { grid-template-columns: repeat(4, minmax(120px, 172px)); }
 .badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
 .badge.ok { background: #e3f7ea; color: var(--ok); }
 .badge.ng { background: #fbe7e7; color: var(--danger); }
@@ -535,6 +539,8 @@ table.item-table thead tr.doc-meta-row .doc-head-note {
      印刷時は3列＋右寄せ2列のレイアウトを明示的に強制する。 */
   .summary-pair-grid { grid-template-columns: repeat(3, minmax(140px, 220px)) !important; flex: 0 0 auto !important; }
   .summary-final-group { grid-template-columns: repeat(2, minmax(140px, 220px)) !important; margin-left: auto !important; }
+  .summary-cards.has-dekidaka .summary-pair-grid { grid-template-columns: repeat(3, minmax(125px, 190px)) !important; }
+  .summary-cards.has-dekidaka .summary-final-group { grid-template-columns: repeat(4, minmax(125px, 190px)) !important; }
   .totals-table td { padding: 1mm 1.5mm; font-size: 10.5pt; border-color: #999; }
 
   /* 今後の支出予定・追加工事予算の列は外周を黒枠＋淡いグレーの背景にして目立たせる

@@ -1260,15 +1260,23 @@ function renderTotalsAndSummary() {
     ['追加工事実行金額', yenMark(grand.tsuikaKoji)],
     ['追加工事粗利率', formatRate(tsuikaArariRate)],
   ];
+  // 出来高率 = 3/31迄の出来高予定 ÷ 最終原価(①＋②) × 100（出来高予定列を出しているときだけ、最終原価の左に表示）
+  const dekidakaRate = saishuuGenka ? (grand.dekidaka / saishuuGenka) * 100 : null;
+  const dekidakaCards = dk ? [
+    ['3/31迄の出来高予定', yenMark(grand.dekidaka), 'dekidaka-card'],
+    ['出来高率', formatRate(dekidakaRate), 'dekidaka-card'],
+  ] : [];
   const finalCards = [
+    ...dekidakaCards,
     ['最終原価(①＋②)', yenMark(saishuuGenka)],
     ['最終粗利率', formatRate(saishuuArariRate)],
   ];
-  const cardHtml = ([label, value]) => `
-    <div class="summary-card"><div class="label">${label}</div><div class="value">${value}</div></div>`;
+  const cardHtml = ([label, value, cls = '']) => `
+    <div class="summary-card ${cls}"><div class="label">${label}</div><div class="value">${value}</div></div>`;
   $('#summaryCards').innerHTML = `
     <div class="summary-pair-grid">${pairCards.map(cardHtml).join('')}</div>
     <div class="summary-final-group">${finalCards.map(cardHtml).join('')}</div>`;
+  $('#summaryCards').classList.toggle('has-dekidaka', dk);
 
   // B_一般資材の予算残額マイナス項目があれば一般材警告書ボタンを表示する（ippanzai-keikoku.js側で定義）
   if (typeof updateIppanzaiWarningButton === 'function') updateIppanzaiWarningButton();
