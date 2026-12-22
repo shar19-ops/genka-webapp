@@ -112,8 +112,7 @@ function renderIppanzaiPanel() {
     `工期: ${escapeHtml(p.koki || '')}`,
     `担当: ${escapeHtml(p.tantou || '')}`,
   ].join('　　');
-  const sourceCiteHtml = p.sourceHeader
-    ? `<span class="doc-meta-source">引用元：「${escapeHtml(p.sourceHeader)}」より</span>` : '';
+  const sourceCiteHtml = sourceCiteSpan(p); // app.js（Excel取込はファイル名）
 
   const showRef = !ippanzaiPrintMode;
   const colCount = showRef ? 9 : 8;

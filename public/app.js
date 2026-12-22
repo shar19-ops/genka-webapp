@@ -865,6 +865,21 @@ $('#carriedOverDismissBtn').addEventListener('click', () => {
   scheduleAutosave();
 });
 
+// 印刷ヘッダー右上の引用元（2026-12-23）: Excelから取り込んだ工番は読み込んだExcelのファイル名を出す
+// （複数シートのExcelはシート名も添える）。PDFなどは従来どおり帳票の見出し（sourceHeader）。
+// ファイル名は取込時から sourceInfo.name に保存されているので、以前に取り込んだ工番にも反映される。
+function sourceCiteText(p) {
+  const info = p?.sourceInfo;
+  if (info?.name && /\.xlsx$/i.test(info.name)) {
+    return info.sheet ? `${info.name}［${info.sheet}］` : info.name;
+  }
+  return p?.sourceHeader || '';
+}
+function sourceCiteSpan(p) {
+  const text = sourceCiteText(p);
+  return text ? `<span class="doc-meta-source">引用元：「${escapeHtml(text)}」より</span>` : '';
+}
+
 // ---------------- メイン表示 ----------------
 function showMainView() {
   $('#importPanel').hidden = true;
@@ -1022,7 +1037,7 @@ function renderItemTable() {
   // 取込Excelの右上の注記（例:「2月完成」）は、印刷ヘッダー右上の引用元の左にバッジで表示する
   const sourceCiteHtml = `<span class="doc-meta-right">` +
     (p.headerNote ? `<span class="doc-head-note">${escapeHtml(p.headerNote)}</span>` : '') +
-    (p.sourceHeader ? `<span class="doc-meta-source">引用元：「${escapeHtml(p.sourceHeader)}」より</span>` : '') +
+    sourceCiteSpan(p) +
     `</span>`;
 
   // 全区分をひとつの表にまとめ、theadに「タイトル＋工番等＋列見出し」を入れる。
