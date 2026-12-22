@@ -271,6 +271,18 @@ tr.usage-over td, tr.usage-over input { color: var(--danger); font-weight: 600; 
 .add-row-hint { font-size: 0.78rem; color: var(--muted); }
 .hint-inline { font-weight: 600; color: var(--danger); font-size: 0.85em; }
 .project-meta-form label .label-text { display: inline-block; }
+/* 出来高予想チェック（契約金額10億円以上の件名だけ表示、2026-12-22） */
+.project-meta-form label.dekidaka-toggle {
+  flex-direction: row; align-items: center; gap: 0.4rem; align-self: end;
+  font-size: 0.9rem; font-weight: 700; color: var(--text, #222);
+  padding: 0.35rem 0.5rem; border: 1.5px solid #e8a04a; border-radius: 4px; background: #fff1dc; cursor: pointer;
+}
+.project-meta-form label.dekidaka-toggle[hidden] { display: none; }
+.project-meta-form label.dekidaka-toggle input { width: 1.1rem; height: 1.1rem; margin: 0; }
+.project-meta-form label.dekidaka-toggle .hint-inline { font-weight: 400; font-size: 0.75rem; }
+/* 出来高予定列を出すときは備考欄を狭める */
+#sectionsContainer.has-dekidaka table.item-table input[type=text].memo-input { min-width: 60px; }
+#mainItemTable th.col-dekidaka { line-height: 1.2; }
 
 .stamp-input-panel { border-top: 1px solid var(--border); padding-top: 0.6rem; }
 .stamp-input-panel-title { font-size: 0.85rem; font-weight: 700; color: var(--text); margin-bottom: 0.25rem; }

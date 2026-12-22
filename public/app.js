@@ -436,7 +436,7 @@ function saveBatchResult(result, sourceInfo) {
   const previousItemState = {};
   if (previousProject) {
     previousProject.sections.forEach((sec) => sec.items.forEach((it) => {
-      previousItemState[it.code] = { yoteiShishutsu: it.yoteiShishutsu, tsuikaKoji: it.tsuikaKoji, memo: it.memo };
+      previousItemState[it.code] = { yoteiShishutsu: it.yoteiShishutsu, tsuikaKoji: it.tsuikaKoji, dekidaka: it.dekidaka, memo: it.memo };
     }));
   }
   const hasPreviousItemState = Object.keys(previousItemState).length > 0;
@@ -453,6 +453,7 @@ function saveBatchResult(result, sourceInfo) {
     keiyakuKingaku: result.footer.keiyakuKingaku ?? null,
     nyukinGaku: result.footer.nyukinGaku ?? null,
     tsuikaKoujiKeiyaku: previousProject?.tsuikaKoujiKeiyaku ?? null,
+    dekidakaYosou: !!previousProject?.dekidakaYosou,
     stampSlots: previousProject?.stampSlots ?? null,
     stampFlow: previousProject?.stampFlow ?? null,
     carriedOverNotice,
@@ -462,6 +463,7 @@ function saveBatchResult(result, sourceInfo) {
         ...it,
         yoteiShishutsu: previousItemState[it.code]?.yoteiShishutsu ?? it.yoteiShishutsuFromPdf ?? 0,
         tsuikaKoji: previousItemState[it.code]?.tsuikaKoji ?? 0,
+        dekidaka: previousItemState[it.code]?.dekidaka ?? 0,
         memo: previousItemState[it.code]?.memo ?? '',
       })),
     })),
@@ -772,7 +774,7 @@ $('#commitImportBtn').addEventListener('click', () => {
     if (prev) {
       previousProject = prev;
       prev.sections.forEach((sec) => sec.items.forEach((it) => {
-        previousItemState[it.code] = { yoteiShishutsu: it.yoteiShishutsu, tsuikaKoji: it.tsuikaKoji, memo: it.memo };
+        previousItemState[it.code] = { yoteiShishutsu: it.yoteiShishutsu, tsuikaKoji: it.tsuikaKoji, dekidaka: it.dekidaka, memo: it.memo };
       }));
     }
   }
@@ -793,6 +795,7 @@ $('#commitImportBtn').addEventListener('click', () => {
     keiyakuKingaku: metaOverrides.keiyakuKingaku,
     nyukinGaku: metaOverrides.nyukinGaku,
     tsuikaKoujiKeiyaku: carryOverTsuika ? (previousProject?.tsuikaKoujiKeiyaku ?? null) : null,
+    dekidakaYosou: !!previousProject?.dekidakaYosou,
     stampSlots: previousProject?.stampSlots ?? null,
     stampFlow: previousProject?.stampFlow ?? null,
     carriedOverNotice,
@@ -803,6 +806,8 @@ $('#commitImportBtn').addEventListener('click', () => {
         // 優先順位: 同工番への再取込時の既存入力（引継ぎを選んだ場合のみ） > PDFに既に記録されている支出予定値 > 0
         yoteiShishutsu: carryOverYotei ? (previousItemState[it.code]?.yoteiShishutsu ?? it.yoteiShishutsuFromPdf ?? 0) : (it.yoteiShishutsuFromPdf ?? 0),
         tsuikaKoji: carryOverTsuika ? (previousItemState[it.code]?.tsuikaKoji ?? 0) : 0,
+        // 出来高予定は「今後の支出予定・備考欄」と一緒に引き継ぐ
+        dekidaka: carryOverYotei ? (previousItemState[it.code]?.dekidaka ?? 0) : 0,
         memo: carryOverYotei ? (previousItemState[it.code]?.memo ?? '') : '',
       })),
     })),
@@ -892,8 +897,19 @@ function usageRowClass(usageRatio) {
   return '';
 }
 
+// 工事進行基準（2026-12-22）: 契約金額が10億円以上の件名は「出来高予想」チェックを表示し、
+// チェックが入ると追加工事予算と今後の支出予定の間に「3/31迄の出来高予定」列を出す。
+// 出来高予定は記入欄のみで、差引後残額・使用率・粗利率の計算には使わない。
+const DEKIDAKA_THRESHOLD = 1000000000;
+function isDekidakaEligible(p) {
+  return (Number(p?.keiyakuKingaku) || 0) >= DEKIDAKA_THRESHOLD;
+}
+function isDekidakaShown(p) {
+  return isDekidakaEligible(p) && !!p?.dekidakaYosou;
+}
+
 function sumSection(items) {
-  const keys = ['jikkou', 'genka', 'shiharai', 'miharai', 'yosanZangaku', 'tsuikaKoji', 'yoteiShishutsu', 'sabikigo'];
+  const keys = ['jikkou', 'genka', 'shiharai', 'miharai', 'yosanZangaku', 'tsuikaKoji', 'dekidaka', 'yoteiShishutsu', 'sabikigo'];
   const totals = {};
   keys.forEach((k) => { totals[k] = 0; });
   items.forEach((it) => keys.forEach((k) => { totals[k] += Number(it[k]) || 0; }));
@@ -942,6 +958,10 @@ function renderMainView() {
     </label>
     <label><span class="label-text">予定追加工事契約金額 <span class="hint-inline">(任意入力)</span></span>
       <input type="text" inputmode="numeric" class="money-input" data-proj="tsuikaKoujiKeiyaku" value="${p.tsuikaKoujiKeiyaku != null ? yen(p.tsuikaKoujiKeiyaku) : ''}">
+    </label>
+    <label class="dekidaka-toggle no-print" id="dekidakaToggle" ${isDekidakaEligible(p) ? '' : 'hidden'}>
+      <input type="checkbox" id="dekidakaCheckbox" ${p.dekidakaYosou ? 'checked' : ''}>
+      <span title="契約金額10億円以上の件名は工事進行基準のため、3/31迄の出来高予定を入力します">出来高予想 <span class="hint-inline">(工事進行基準)</span></span>
     </label>`;
 
   $$('#projectMetaForm input[data-proj]:not(.money-input)').forEach((input) => {
@@ -953,8 +973,14 @@ function renderMainView() {
   $$('#projectMetaForm input.money-input').forEach((input) => {
     const key = input.dataset.proj;
     input.addEventListener('input', () => {
+      const shownBefore = isDekidakaShown(currentProject);
       currentProject[key] = parseMoneyText(input.value);
-      renderTotalsAndSummary();
+      if (key === 'keiyakuKingaku') {
+        $('#dekidakaToggle').hidden = !isDekidakaEligible(currentProject);
+      }
+      // 契約金額が10億円をまたいで出来高予定列の表示が変わるときは表を作り直す
+      if (isDekidakaShown(currentProject) !== shownBefore) renderItemTable();
+      else renderTotalsAndSummary();
       scheduleAutosave();
     });
     input.addEventListener('blur', () => {
@@ -964,6 +990,26 @@ function renderMainView() {
       input.select();
     });
   });
+  $('#dekidakaCheckbox').addEventListener('change', (e) => {
+    currentProject.dekidakaYosou = e.target.checked;
+    renderItemTable();
+    scheduleAutosave();
+  });
+
+  renderItemTable();
+  renderStampInputs();
+  renderStampBoxes();
+}
+
+// 項目一覧の表（見出し・各区分・小計）と合計欄を作る。出来高予定列の有無で列構成が変わる。
+function renderItemTable() {
+  const p = currentProject;
+  const dk = isDekidakaShown(p);
+  const colCount = dk ? 11 : 10;
+  // 出来高予定列を出すときは備考欄を狭めて幅を確保する（17% → 8%）
+  const colWidths = dk
+    ? [14, 9, 9, 7, 7, 9, 9, 9, 10, 9, 8]
+    : [14, 9, 9, 7, 7, 9, 9, 10, 9, 17];
 
   const metaLine = [
     `工番: ${escapeHtml(p.koban || '')}`,
@@ -988,35 +1034,33 @@ function renderMainView() {
   container.innerHTML = `
     <table class="item-table" id="mainItemTable">
       <colgroup>
-        <col style="width:14%"><col style="width:9%"><col style="width:9%">
-        <col style="width:7%"><col style="width:7%"><col style="width:9%">
-        <col style="width:9%"><col style="width:10%"><col style="width:9%"><col style="width:17%">
+        ${colWidths.map((w) => `<col style="width:${w}%">`).join('')}
       </colgroup>
       <thead>
-        <tr class="doc-title-row"><th colspan="10">＊＊ 原　価　計　算　表 ＊＊</th></tr>
-        <tr class="doc-meta-row"><th colspan="10"><div class="doc-meta-row-inner"><span class="doc-meta-left">${metaLine}</span>${sourceCiteHtml}</div></th></tr>
-        <tr class="legend-row"><th colspan="10">凡例：使用率90％以上の項目は<span class="legend-blue">青字</span>、100％を超えた項目は<span class="legend-red">赤字</span>で表示しています。</th></tr>
+        <tr class="doc-title-row"><th colspan="${colCount}">＊＊ 原　価　計　算　表 ＊＊</th></tr>
+        <tr class="doc-meta-row"><th colspan="${colCount}"><div class="doc-meta-row-inner"><span class="doc-meta-left">${metaLine}</span>${sourceCiteHtml}</div></th></tr>
+        <tr class="legend-row"><th colspan="${colCount}">凡例：使用率90％以上の項目は<span class="legend-blue">青字</span>、100％を超えた項目は<span class="legend-red">赤字</span>で表示しています。</th></tr>
         <tr class="col-header-row">
           <th class="name-col">項目名</th>
           <th>実行合計</th><th>原価合計</th><th>支払額</th><th>未払額</th>
-          <th>予算残額</th><th class="col-tsuika">追加工事予算</th><th class="col-yotei">今後の支出予定</th><th>差引後残額</th><th>備考</th>
+          <th>予算残額</th><th class="col-tsuika">追加工事予算</th>${dk ? '<th class="col-yotei col-dekidaka">3/31迄の<br>出来高予定</th>' : ''}<th class="col-yotei">今後の支出予定</th><th>差引後残額</th><th>備考</th>
         </tr>
       </thead>
     </table>`;
+  container.classList.toggle('has-dekidaka', dk);
 
   renderSections();
   renderTotalsAndSummary();
-  renderStampInputs();
-  renderStampBoxes();
 }
 
 function renderSections() {
   const table = $('#mainItemTable');
+  const colCount = isDekidakaShown(currentProject) ? 11 : 10;
   $$('tbody', table).forEach((tb) => tb.remove());
   currentProject.sections.forEach((sec, secIdx) => {
     const tbody = document.createElement('tbody');
     tbody.dataset.section = String(secIdx);
-    tbody.innerHTML = `<tr class="section-title-row"><td colspan="10">${escapeHtml(sec.label)}</td></tr>`;
+    tbody.innerHTML = `<tr class="section-title-row"><td colspan="${colCount}">${escapeHtml(sec.label)}</td></tr>`;
     table.appendChild(tbody);
     renderSectionRows(secIdx);
   });
@@ -1025,7 +1069,7 @@ function renderSections() {
 function newCustomItem() {
   return {
     code: '', name: '', jikkou: 0, genka: 0, shiharai: 0, miharai: 0, yosanZangaku: 0,
-    tsuikaKoji: 0, yoteiShishutsu: 0, memo: '', isCustom: true,
+    tsuikaKoji: 0, dekidaka: 0, yoteiShishutsu: 0, memo: '', isCustom: true,
   };
 }
 
@@ -1040,6 +1084,11 @@ function renderSectionRows(secIdx) {
   const sec = currentProject.sections[secIdx];
   const tbody = $(`#mainItemTable tbody[data-section="${secIdx}"]`);
   const titleRow = tbody.querySelector('.section-title-row');
+  const dk = isDekidakaShown(currentProject);
+  const colCount = dk ? 11 : 10;
+  const dekidakaCell = (it) => dk
+    ? `<td class="col-yotei col-dekidaka"><input type="text" inputmode="numeric" class="num-input" data-field="dekidaka" value="${yen(it.dekidaka ?? 0)}"></td>`
+    : '';
   $$('tr:not(.section-title-row)', tbody).forEach((tr) => tr.remove());
 
   const itemRowsHtml = sec.items.map((it, itemIdx) => {
@@ -1063,18 +1112,19 @@ function renderSectionRows(secIdx) {
       ${numCellHtml(it, 'miharai', it.isCustom)}
       ${numCellHtml(it, 'yosanZangaku', it.isCustom)}
       <td class="col-tsuika"><input type="text" inputmode="numeric" class="num-input" data-field="tsuikaKoji" value="${yen(it.tsuikaKoji ?? 0)}"></td>
+      ${dekidakaCell(it)}
       <td class="col-yotei"><input type="text" inputmode="numeric" class="num-input" data-field="yoteiShishutsu" value="${yen(it.yoteiShishutsu ?? 0)}"></td>
       <td class="sabikigo-cell ${calced.sabikigo < 0 ? 'neg' : ''}">${yen(calced.sabikigo)}</td>
       <td><input type="text" class="memo-input" data-item="${itemIdx}" value="${escapeHtml(it.memo || '')}"></td>
     </tr>`;
   }).join('');
-  const addRowHtml = `<tr class="add-row-tr no-print"><td colspan="10">
+  const addRowHtml = `<tr class="add-row-tr no-print"><td colspan="${colCount}">
     <div class="add-row-cell">
       <button type="button" class="btn-add-section-row" data-section="${secIdx}">＋ 項目を追加</button>
       <span class="add-row-hint">（追加工事予算で項目が増える場合、ここをクリックして項目を追加してください）</span>
     </div>
   </td></tr>`;
-  titleRow.insertAdjacentHTML('afterend', itemRowsHtml + addRowHtml + '<tr class="subtotal-row"><td class="name-cell">(小計)</td><td colspan="9"></td></tr>');
+  titleRow.insertAdjacentHTML('afterend', itemRowsHtml + addRowHtml + '<tr class="subtotal-row"><td class="name-cell">(小計)</td><td colspan="' + (colCount - 1) + '"></td></tr>');
 
   $$('input.num-input', tbody).forEach((input) => {
     const row = input.closest('tr');
@@ -1152,6 +1202,7 @@ function renderSectionFooter(secIdx) {
     <td>${paren(totals.miharai)}</td>
     <td>${paren(totals.yosanZangaku)}</td>
     <td class="col-tsuika">${paren(totals.tsuikaKoji)}</td>
+    ${isDekidakaShown(currentProject) ? `<td class="col-yotei col-dekidaka">${paren(totals.dekidaka)}</td>` : ''}
     <td class="col-yotei">${paren(totals.yoteiShishutsu)}</td>
     <td class="${totals.sabikigo < 0 ? 'neg' : ''}">${paren(totals.sabikigo)}</td>
     <td></td>`;
@@ -1162,6 +1213,7 @@ function renderTotalsAndSummary() {
   const allItems = p.sections.flatMap((s) => s.items.map(calcItem));
   const grand = sumSection(allItems);
   const saishuuGenka = grand.genka + grand.yoteiShishutsu; // 最終原価(①＋②)
+  const dk = isDekidakaShown(p);
 
   // 列ごとに合計を表示（項目一覧の各列と対応する合計値の表）
   $('#grandTotalTable').innerHTML = `
@@ -1171,6 +1223,7 @@ function renderTotalsAndSummary() {
       <td>原価合計(①)</td>
       <td>予算残額</td>
       <td class="col-tsuika">追加工事予算</td>
+      ${dk ? '<td class="col-yotei col-dekidaka">3/31迄の出来高予定</td>' : ''}
       <td class="col-yotei">今後の支出予定(②)</td>
       <td>最終原価(①＋②)</td>
       <td>差引後残額</td>
@@ -1180,6 +1233,7 @@ function renderTotalsAndSummary() {
       <td>${yen(grand.genka)}</td>
       <td>${yen(grand.yosanZangaku)}</td>
       <td class="col-tsuika">${yen(grand.tsuikaKoji)}</td>
+      ${dk ? `<td class="col-yotei col-dekidaka">${yen(grand.dekidaka)}</td>` : ''}
       <td class="col-yotei">${yen(grand.yoteiShishutsu)}</td>
       <td>${yen(saishuuGenka)}</td>
       <td class="${grand.sabikigo < 0 ? 'neg' : ''}">${yen(grand.sabikigo)}</td>
@@ -1243,11 +1297,12 @@ $('#printBtn').addEventListener('click', () => window.print());
 // ---------------- CSV出力 ----------------
 $('#csvBtn').addEventListener('click', () => {
   const p = currentProject;
-  const rows = [['区分', 'コード', '項目名', '実行合計', '原価合計', '支払額', '未払額', '予算残額', '追加工事予算', '今後の支出予定', '差引後残額', '備考']];
+  const dk = isDekidakaShown(p);
+  const rows = [['区分', 'コード', '項目名', '実行合計', '原価合計', '支払額', '未払額', '予算残額', '追加工事予算', ...(dk ? ['3/31迄の出来高予定'] : []), '今後の支出予定', '差引後残額', '備考']];
   p.sections.forEach((sec) => {
     sec.items.forEach((it) => {
       const c = calcItem(it);
-      rows.push([sec.label, it.code, it.name, it.jikkou, it.genka, it.shiharai, it.miharai, it.yosanZangaku, it.tsuikaKoji, it.yoteiShishutsu, c.sabikigo, it.memo || '']);
+      rows.push([sec.label, it.code, it.name, it.jikkou, it.genka, it.shiharai, it.miharai, it.yosanZangaku, it.tsuikaKoji, ...(dk ? [it.dekidaka || 0] : []), it.yoteiShishutsu, c.sabikigo, it.memo || '']);
     });
   });
   const csv = '﻿' + rows.map((r) => r.map(csvEscape).join(',')).join('\r\n');
