@@ -336,8 +336,10 @@ tr.usage-over td, tr.usage-over input { color: var(--danger); font-weight: 600; 
 .summary-final-group .summary-card { border: 2px solid #000; background: #fff; }
 /* 出来高予定・出来高率の枠（出来高予想にチェックがあるときだけ、最終原価の左に並ぶ） */
 /* 枠が7つになるので、1段目に収まるよう幅を少し詰める（印刷の検印欄は2段目の右に重ねて置くため、1段目からあふれさせない） */
-.summary-cards.has-dekidaka .summary-pair-grid { grid-template-columns: repeat(3, minmax(120px, 172px)); }
-.summary-cards.has-dekidaka .summary-final-group { grid-template-columns: repeat(4, minmax(120px, 172px)); }
+@media (min-width: 901px) {
+  .summary-cards.has-dekidaka .summary-pair-grid { grid-template-columns: repeat(3, minmax(120px, 172px)); }
+  .summary-cards.has-dekidaka .summary-final-group { grid-template-columns: 200px 144px repeat(2, minmax(120px, 172px)); }
+}
 .badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
 .badge.ok { background: #e3f7ea; color: var(--ok); }
 .badge.ng { background: #fbe7e7; color: var(--danger); }

@@ -1278,10 +1278,12 @@ function renderTotalsAndSummary() {
     ['追加工事実行金額', yenMark(grand.tsuikaKoji)],
     ['追加工事粗利率', formatRate(tsuikaArariRate)],
   ];
-  // 出来高率 = 3/31迄の出来高予定 ÷ 最終原価(①＋②) × 100（出来高予定列を出しているときだけ、最終原価の左に表示）
-  const dekidakaRate = saishuuGenka ? (grand.dekidaka / saishuuGenka) * 100 : null;
+  // 3/31迄の出来高予定(③＋④) = 支払額③ ＋ 3/31迄の出来高予定④（2026-12-25）
+  // 出来高率 = 3/31迄の出来高予定(③＋④) ÷ 最終原価(①＋②) × 100（出来高予定列を出しているときだけ、最終原価の左に表示）
+  const dekidakaTotal = grand.shiharai + grand.dekidaka;
+  const dekidakaRate = saishuuGenka ? (dekidakaTotal / saishuuGenka) * 100 : null;
   const dekidakaCards = dk ? [
-    ['3/31迄の出来高予定', yenMark(grand.dekidaka), 'dekidaka-card'],
+    ['3/31迄の出来高予定(③＋④)', yenMark(dekidakaTotal), 'dekidaka-card'],
     ['出来高率', formatRate(dekidakaRate), 'dekidaka-card'],
   ] : [];
   const finalCards = [
