@@ -1231,11 +1231,13 @@ function renderTotalsAndSummary() {
   const dk = isDekidakaShown(p);
 
   // 列ごとに合計を表示（項目一覧の各列と対応する合計値の表）
+  // 出来高予想のチェックがあるときは「支払額③」「3/31迄の出来高予定④」の列も出す（2026-12-25）
   $('#grandTotalTable').innerHTML = `
     <tr class="totals-header-row">
       <td class="label" rowspan="2">合計</td>
       <td>実行合計</td>
       <td>原価合計(①)</td>
+      ${dk ? '<td class="col-shiharai">支払額③</td>' : ''}
       <td>予算残額</td>
       <td class="col-tsuika">追加工事予算</td>
       ${dk ? '<td class="col-yotei col-dekidaka">3/31迄の出来高予定④</td>' : ''}
@@ -1246,6 +1248,7 @@ function renderTotalsAndSummary() {
     <tr class="totals-value-row">
       <td>${yen(grand.jikkou)}</td>
       <td>${yen(grand.genka)}</td>
+      ${dk ? `<td class="col-shiharai">${yen(grand.shiharai)}</td>` : ''}
       <td>${yen(grand.yosanZangaku)}</td>
       <td class="col-tsuika">${yen(grand.tsuikaKoji)}</td>
       ${dk ? `<td class="col-yotei col-dekidaka">${yen(grand.dekidaka)}</td>` : ''}
