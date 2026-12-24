@@ -1231,14 +1231,16 @@ function renderTotalsAndSummary() {
   const dk = isDekidakaShown(p);
 
   // 列ごとに合計を表示（項目一覧の各列と対応する合計値の表）
+  // 出来高予想のチェックがあるときは「支払額③」「3/31迄の出来高予定④」の列も出す（2026-12-25）
   $('#grandTotalTable').innerHTML = `
     <tr class="totals-header-row">
       <td class="label" rowspan="2">合計</td>
       <td>実行合計</td>
       <td>原価合計(①)</td>
+      ${dk ? '<td class="col-shiharai">支払額③</td>' : ''}
       <td>予算残額</td>
       <td class="col-tsuika">追加工事予算</td>
-      ${dk ? '<td class="col-yotei col-dekidaka">3/31迄の出来高予定</td>' : ''}
+      ${dk ? '<td class="col-yotei col-dekidaka">3/31迄の出来高予定④</td>' : ''}
       <td class="col-yotei">今後の支出予定(②)</td>
       <td>最終原価(①＋②)</td>
       <td>差引後残額</td>
@@ -1246,6 +1248,7 @@ function renderTotalsAndSummary() {
     <tr class="totals-value-row">
       <td>${yen(grand.jikkou)}</td>
       <td>${yen(grand.genka)}</td>
+      ${dk ? `<td class="col-shiharai">${yen(grand.shiharai)}</td>` : ''}
       <td>${yen(grand.yosanZangaku)}</td>
       <td class="col-tsuika">${yen(grand.tsuikaKoji)}</td>
       ${dk ? `<td class="col-yotei col-dekidaka">${yen(grand.dekidaka)}</td>` : ''}
@@ -1275,10 +1278,12 @@ function renderTotalsAndSummary() {
     ['追加工事実行金額', yenMark(grand.tsuikaKoji)],
     ['追加工事粗利率', formatRate(tsuikaArariRate)],
   ];
-  // 出来高率 = 3/31迄の出来高予定 ÷ 最終原価(①＋②) × 100（出来高予定列を出しているときだけ、最終原価の左に表示）
-  const dekidakaRate = saishuuGenka ? (grand.dekidaka / saishuuGenka) * 100 : null;
+  // 3/31迄の出来高予定(③＋④) = 支払額③ ＋ 3/31迄の出来高予定④（2026-12-25）
+  // 出来高率 = 3/31迄の出来高予定(③＋④) ÷ 最終原価(①＋②) × 100（出来高予定列を出しているときだけ、最終原価の左に表示）
+  const dekidakaTotal = grand.shiharai + grand.dekidaka;
+  const dekidakaRate = saishuuGenka ? (dekidakaTotal / saishuuGenka) * 100 : null;
   const dekidakaCards = dk ? [
-    ['3/31迄の出来高予定', yenMark(grand.dekidaka), 'dekidaka-card'],
+    ['3/31迄の出来高予定(③＋④)', yenMark(dekidakaTotal), 'dekidaka-card'],
     ['出来高率', formatRate(dekidakaRate), 'dekidaka-card'],
   ] : [];
   const finalCards = [
