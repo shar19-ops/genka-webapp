@@ -1238,7 +1238,7 @@ function renderTotalsAndSummary() {
       <td>原価合計(①)</td>
       <td>予算残額</td>
       <td class="col-tsuika">追加工事予算</td>
-      ${dk ? '<td class="col-yotei col-dekidaka">3/31迄の出来高予定</td>' : ''}
+      ${dk ? '<td class="col-yotei col-dekidaka">3/31迄の出来高予定④</td>' : ''}
       <td class="col-yotei">今後の支出予定(②)</td>
       <td>最終原価(①＋②)</td>
       <td>差引後残額</td>
